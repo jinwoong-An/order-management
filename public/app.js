@@ -2311,7 +2311,8 @@ async function boot() {
   }
   ui.year = availableYears()[0] || new Date().getFullYear();
   fillAnalysisYearSelect();
-  setView("orders");
+  // 제출본은 예시 파일과 동일하게 '연간영업실적' 대시보드로 바로 연다 (발주 뷰는 숨김)
+  setView(STANDALONE ? "performance" : "orders");
   // 서버 연결 표시
   const dot = document.querySelector(".online-dot");
   if (dot) dot.classList.add("connected");
@@ -2321,24 +2322,13 @@ function setupStandalone() {
   document.body.classList.add("standalone");
   const title = (SNAPSHOT && SNAPSHOT.title) || "발주관리앱 제출본";
   document.title = title;
-  // 사이드바 사용자 영역을 '읽기 전용 제출본' 표시로 교체
+  // 사이드바 사용자 영역을 조용한 '제출본' 배지로 교체 (예시 파일과 동일하게 눈에 띄지 않게)
   const user = document.querySelector(".sidebar-user");
   if (user) {
-    const when = SNAPSHOT && SNAPSHOT.generatedAt ? new Date(SNAPSHOT.generatedAt).toLocaleString("ko-KR") : "";
+    const when = SNAPSHOT && SNAPSHOT.generatedAt ? new Date(SNAPSHOT.generatedAt).toLocaleDateString("ko-KR") : "";
     user.innerHTML =
-      `<div class="avatar">RO</div>` +
-      `<div><strong>읽기 전용 제출본</strong><span>${escapeHtml(when ? "생성: " + when : "데이터 고정본")}</span></div>`;
-  }
-  // 상단에 읽기전용 배너
-  const topbar = document.querySelector(".topbar");
-  if (topbar && !document.getElementById("standaloneBanner")) {
-    const banner = document.createElement("div");
-    banner.id = "standaloneBanner";
-    banner.className = "standalone-banner";
-    banner.innerHTML =
-      `<span class="ro-dot"></span><strong>제출본 · 읽기 전용</strong>` +
-      `<span>제출 시점의 데이터가 고정되어 있습니다. 연도/월/ITEM/팝업 조회는 그대로 사용할 수 있습니다.</span>`;
-    topbar.parentNode.insertBefore(banner, topbar.nextSibling);
+      `<div class="avatar">PDF</div>` +
+      `<div><strong>제출본</strong><span>${escapeHtml(when ? when + " 기준" : "데이터 고정본")}</span></div>`;
   }
 }
 

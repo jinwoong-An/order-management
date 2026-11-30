@@ -606,20 +606,14 @@ small { font-size: 12px; }
 }
 
 /* =========================================================
- * 제출본(standalone) 읽기 전용 모드
+ * 제출본(standalone) 조회용 모드 — 예시(JTL) 파일과 동일하게 숨김 처리
+ *   발주관리 탭/뷰·신규발주·엑셀·데이터관리 도구만 숨기고,
+ *   통합분석·연간영업실적·월간회의·캘린더는 그대로 사용.
  * =======================================================*/
-body.standalone .sidebar-tools,
 body.standalone .nav-new-order,
+body.standalone .nav-orders,
+body.standalone .sidebar-tools,
 body.standalone #newOrderButton,
-body.standalone #exportButton { display: none !important; }
-body.standalone .sidebar-user .avatar { background: #64748b; }
-.standalone-banner {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  margin: 0 0 16px; padding: 11px 16px;
-  background: #fff7e8; border: 1px solid #f3d9a6; border-radius: 12px;
-  color: #8a5a10; font-size: 13px;
-}
-.standalone-banner strong { color: #7a4e0a; font-size: 13.5px; }
-.standalone-banner span:last-child { color: #a07a3c; }
-.standalone-banner .ro-dot { width: 9px; height: 9px; border-radius: 50%; background: #e0a93a; flex-shrink: 0; box-shadow: 0 0 0 3px #f6e4bf; }
-body:not(.standalone) .standalone-banner { display: none; }
+body.standalone #exportButton,
+body.standalone #ordersView { display: none !important; }
+body.standalone .sidebar-user .avatar { background: #64748b; font-size: 11px; letter-spacing: .5px; }
