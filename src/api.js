@@ -70,7 +70,17 @@ async function upsertMonthlyPlan(body) {
   const year = Number(body.year);
   const month = Number(body.month);
   const idx = rows.findIndex((r) => Number(r.year) === year && Number(r.month) === month);
-  const entry = { year, month, text: String(body.text ?? ""), savedAt: new Date().toISOString() };
+  let items;
+  if (Array.isArray(body.items)) {
+    items = body.items.map((s) => String(s ?? "").trim()).filter(Boolean);
+  } else {
+    items = String(body.text ?? "")
+      .split(/\r?\n/)
+      .map((s) => s.replace(/^\s*\d+[.)]\s*/, "").trim())
+      .filter(Boolean);
+  }
+  const text = items.map((s, i) => `${i + 1}. ${s}`).join("\n");
+  const entry = { year, month, items, text, savedAt: new Date().toISOString() };
   if (idx >= 0) rows[idx] = entry; else rows.push(entry);
   await writeCollection("monthlyPlans", rows);
   return entry;

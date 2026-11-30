@@ -369,6 +369,15 @@ small { font-size: 12px; }
 .monthly-plan-body { display: flex; flex-direction: column; gap: 8px; }
 .monthly-plan-body textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 14px; resize: vertical; min-height: 160px; outline: none; }
 .monthly-plan-body textarea:focus { border-color: var(--brand); }
+.plan-items { display: flex; flex-direction: column; gap: 8px; }
+.plan-item { display: flex; align-items: center; gap: 10px; }
+.plan-item-no { flex-shrink: 0; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; }
+.plan-item-input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none; background: var(--panel); color: var(--ink); }
+.plan-item-input:focus { border-color: var(--brand); }
+.plan-item-del { flex-shrink: 0; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; transition: color .12s, border-color .12s, background .12s; }
+.plan-item-del:hover { color: #d43b31; border-color: #e5544b; background: #fbe3e1; }
+.plan-empty { font-size: 13px; color: var(--muted); padding: 14px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; }
+.plan-add-btn { align-self: flex-start; }
 #monthlyPlanSavedAt { font-size: 12px; color: var(--muted); }
 .plan-month-filter { margin-bottom: 10px; }
 

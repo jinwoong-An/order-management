@@ -1046,13 +1046,49 @@ function renderForecastPanel() {
   }).join("");
 }
 
+let planDraft = [];
+
+function planItemsOf(row) {
+  if (!row) return [];
+  if (Array.isArray(row.items)) return row.items.slice();
+  if (row.text) {
+    return row.text
+      .split(/\r?\n/)
+      .map((s) => s.replace(/^\s*\d+[.)]\s*/, "").trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function readPlanInputs() {
+  const inputs = document.querySelectorAll("#monthlyPlanItems .plan-item-input");
+  planDraft = Array.from(inputs).map((i) => i.value);
+}
+
+function renderPlanItems() {
+  const wrap = $("monthlyPlanItems");
+  if (!planDraft.length) {
+    wrap.innerHTML = `<div class="plan-empty">아직 등록된 계획 항목이 없습니다. 아래 ‘＋ 항목 추가’로 추가하세요.</div>`;
+    return;
+  }
+  wrap.innerHTML = planDraft
+    .map((t, i) =>
+      `<div class="plan-item">
+         <span class="plan-item-no">${i + 1}</span>
+         <input class="plan-item-input" type="text" value="${escapeHtml(t)}" placeholder="계획 내용을 입력하세요">
+         <button class="plan-item-del" type="button" data-plan-del="${i}" title="삭제">✕</button>
+       </div>`)
+    .join("");
+}
+
 function renderMonthlyPlan() {
   const year = ui.year;
   const month = ui.planMonth;
   $("monthlyPlanTitle").textContent = `${month}월 주요 계획`;
   const row = store.monthlyPlans.find((p) => Number(p.year) === year && Number(p.month) === month);
-  $("monthlyPlanText").value = row ? row.text : "";
+  planDraft = planItemsOf(row);
   $("monthlyPlanSavedAt").textContent = row && row.savedAt ? `저장됨: ${new Date(row.savedAt).toLocaleString("ko-KR")}` : "";
+  renderPlanItems();
 }
 
 /* =========================================================
@@ -2041,8 +2077,33 @@ function bindEvents() {
   });
   $("recurringForecastForm").addEventListener("submit", saveRecurring);
   $("resetRecurringOverrideButton").addEventListener("click", resetRecurring);
+  $("addPlanItemButton").addEventListener("click", () => {
+    readPlanInputs();
+    planDraft.push("");
+    renderPlanItems();
+    const inputs = document.querySelectorAll("#monthlyPlanItems .plan-item-input");
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+  $("monthlyPlanItems").addEventListener("click", (e) => {
+    const del = e.target.closest("[data-plan-del]");
+    if (!del) return;
+    readPlanInputs();
+    planDraft.splice(Number(del.dataset.planDel), 1);
+    renderPlanItems();
+  });
+  $("monthlyPlanItems").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.classList.contains("plan-item-input")) return;
+    e.preventDefault();
+    readPlanInputs();
+    planDraft.push("");
+    renderPlanItems();
+    const inputs = document.querySelectorAll("#monthlyPlanItems .plan-item-input");
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
   $("saveMonthlyPlanButton").addEventListener("click", async () => {
-    await api("/api/monthly-plans", { method: "PUT", body: { year: ui.year, month: ui.planMonth, text: $("monthlyPlanText").value } });
+    readPlanInputs();
+    const items = planDraft.map((s) => s.trim()).filter(Boolean);
+    await api("/api/monthly-plans", { method: "PUT", body: { year: ui.year, month: ui.planMonth, items } });
     await refreshAll();
     renderMonthlyPlan();
     toast("월 계획을 저장했습니다.", "success");

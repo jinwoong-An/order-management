@@ -12,7 +12,7 @@
 <link href="/yhj-icon.svg?v=35" rel="icon" type="image/svg+xml"/>
 <link href="/yhj-icon.png?v=35" rel="icon" sizes="256x256" type="image/png"/>
 <link href="/yhj-icon.png?v=35" rel="apple-touch-icon"/>
-<link href="/styles.css?v=66.2.0" rel="stylesheet"/>
+<link href="/styles.css?v=66.3.0" rel="stylesheet"/>
 </head>
 <body>
 <div class="app-shell">
@@ -206,7 +206,7 @@
 <label>연도<select id="planYearFilter"></select></label>
 <div class="month-filter-chips" id="planMonthButtons"></div>
 </div>
-<div class="monthly-plan-body"><textarea id="monthlyPlanText" rows="8" placeholder="1. 주요 견적 진행, 고객 미팅, 납품 예정, 신규 프로젝트 대응 등"></textarea><span id="monthlyPlanSavedAt"></span></div>
+<div class="monthly-plan-body"><div class="plan-items" id="monthlyPlanItems"></div><button class="button subtle small plan-add-btn" id="addPlanItemButton" type="button">＋ 항목 추가</button><span id="monthlyPlanSavedAt"></span></div>
 </article>
 </section>
 <section class="view-section" hidden="" id="calendarView">
@@ -383,6 +383,6 @@
 </dialog>
 <div aria-live="polite" class="toast" id="toast" role="status"></div>
 <script src="/vendor/xlsx.full.min.js"></script>
-<script src="/app.js?v=66.2.0" type="module"></script>
+<script src="/app.js?v=66.3.0" type="module"></script>
 </body>
 </html>
