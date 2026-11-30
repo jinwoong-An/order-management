@@ -490,9 +490,10 @@ function renderCustomerAnalysis() {
     `<button class="month-pill" data-cust-month="${i + 1}">${i + 1}월</button>`).join("");
 
   $("customerTableHead").innerHTML =
-    `<tr><th>거래처</th><th class="number">건수</th>${Array.from({ length: 12 }, (_, i) => `<th class="number">${i + 1}월</th>`).join("")}<th class="number">합계</th></tr>`;
+    `<tr><th class="number">No.</th><th>거래처</th><th class="number">건수</th>${Array.from({ length: 12 }, (_, i) => `<th class="number">${i + 1}월</th>`).join("")}<th class="number">합계</th></tr>`;
   $("customerTableBody").innerHTML = rows
-    .map((r) => `<tr>
+    .map((r, i) => `<tr>
+      <td class="number muted">${i + 1}</td>
       <td>${escapeHtml(r.name)}</td><td class="number">${r.count}</td>
       ${r.months.map((v) => `<td class="number">${v ? won(v) : "-"}</td>`).join("")}
       <td class="number strong">${won(r.total)}</td></tr>`)
