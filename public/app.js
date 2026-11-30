@@ -71,38 +71,7 @@ try { APP_KEY = localStorage.getItem("appKey") || ""; } catch { APP_KEY = ""; }
 function authHeaders() {
   return APP_KEY ? { "x-app-password": APP_KEY } : {};
 }
-
-/* =========================================================
- * 제출본(standalone) 스냅샷 모드
- *  - 전체 앱을 한 HTML 파일로 고정. API 대신 내장 데이터를 읽어 읽기전용 동작.
- * =======================================================*/
-const SNAPSHOT = (() => {
-  try {
-    const el = document.getElementById("__snapshot__");
-    if (el && el.textContent) return JSON.parse(el.textContent);
-  } catch { /* ignore */ }
-  return (typeof window !== "undefined" && window.__SNAPSHOT__) || null;
-})();
-const STANDALONE = !!SNAPSHOT;
-if (STANDALONE) {
-  window.addEventListener("unhandledrejection", (e) => {
-    if (e.reason && e.reason.message === "__readonly__") e.preventDefault();
-  });
-}
-function standaloneApi(path, options = {}) {
-  const method = (options.method || "GET").toUpperCase();
-  if (method === "GET") {
-    if (path === "/api/bootstrap") return Promise.resolve((SNAPSHOT && SNAPSHOT.data) || {});
-    if (path === "/api/item-budgets") return Promise.resolve((SNAPSHOT && SNAPSHOT.data && SNAPSHOT.data.itemBudgets) || []);
-    if (path.startsWith("/api/backups")) return Promise.resolve([]);
-    return Promise.resolve({});
-  }
-  toast("제출본(읽기 전용)에서는 수정할 수 없습니다. 원본 앱에서 변경하세요.", "info");
-  return Promise.reject(new Error("__readonly__"));
-}
-
 async function api(path, options = {}) {
-  if (STANDALONE) return standaloneApi(path, options);
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json", ...authHeaders() },
     ...options,
@@ -1727,56 +1696,6 @@ function restoreFromFile(file) {
   };
   reader.readAsText(file);
 }
-// 전체 앱을 한 파일로 고정하는 제출본(standalone) 생성 — 클라이언트에서 조립해 오프라인에서도 열림
-async function createStandaloneHtml() {
-  const title = $("submissionTitle").value.trim() || `발주관리앱 제출본 ${todayStr()}`;
-  $("submissionHtmlStatus").textContent = "전체 앱 제출본 생성 중...";
-  try {
-    const [indexHtml, css, js, bootstrap] = await Promise.all([
-      fetch("/").then((r) => r.text()),
-      fetch("/styles.css").then((r) => r.text()),
-      fetch("/app.js").then((r) => r.text()),
-      api("/api/bootstrap"),
-    ]);
-    const html = assembleStandalone(indexHtml, css, js, bootstrap, title);
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const name = title.replace(/[\\/:*?"<>|]/g, "_") + ".html";
-    triggerDownload(blob, name);
-    $("submissionHtmlStatus").textContent = "전체 앱 제출본 생성 완료! 다운로드된 .html 파일을 이메일에 첨부하세요.";
-    toast("전체 앱 제출본(읽기 전용)을 생성했습니다.", "success");
-  } catch (e) {
-    $("submissionHtmlStatus").textContent = "생성 실패: " + e.message;
-    toast("제출본 생성 실패: " + e.message, "error");
-  }
-}
-
-function assembleStandalone(indexHtml, css, js, data, title) {
-  const snapshot = { title, generatedAt: new Date().toISOString(), data: data || {} };
-  // application/json 스크립트로 안전하게 임베드 (< > 만 이스케이프 → </script> 조기 종료 방지)
-  const snapJson = JSON.stringify(snapshot).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
-  let out = indexHtml;
-  // 오프라인에서 404 나는 외부 참조 제거 (manifest / 아이콘 / 엑셀 라이브러리)
-  out = out.replace(/<link[^>]+rel="manifest"[^>]*>\s*/gi, "");
-  out = out.replace(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]*>\s*/gi, "");
-  out = out.replace(/<script[^>]+src="\/vendor\/[^"]*"[^>]*><\/script>\s*/gi, "");
-  // 아래 교체는 모두 "함수 반환값"으로 넣는다. 문자열 치환 인자는 $&, $`, $' 등을
-  // 특수 처리하는데, CSS/JS/데이터에 $ 가 많아 깨지므로 반드시 함수형으로 주입한다.
-  // 스타일 인라인화
-  const styleTag = `<style>\n${css}\n</style>`;
-  out = out.replace(/<link[^>]+href="\/styles\.css[^"]*"[^>]*>/i, () => styleTag);
-  // 제목 교체
-  const titleTag = `<title>${escapeHtml(title)}</title>`;
-  out = out.replace(/<title>[\s\S]*?<\/title>/i, () => titleTag);
-  // 앱 스크립트 인라인화 + 스냅샷 주입
-  // 인라인 스크립트 안의 </script> 는 모듈을 조기 종료시키므로 무력화
-  const safeJs = js.replace(/<\/script>/gi, "<\\/script>");
-  const inlineJs =
-    `<script type="application/json" id="__snapshot__">${snapJson}</script>\n` +
-    `<script type="module">\n${safeJs}\n</script>`;
-  out = out.replace(/<script[^>]+src="\/app\.js[^"]*"[^>]*><\/script>/i, () => inlineJs);
-  return out;
-}
-
 async function createSubmissionHtml(type) {
   const title = $("submissionTitle").value.trim();
   const kind = type === "quarterly" ? "분기회의" : "월간회의";
@@ -1946,7 +1865,7 @@ function bindEvents() {
   $("restoreButton").addEventListener("click", () => $("restoreFile").click());
   $("restoreFile").addEventListener("change", (e) => { if (e.target.files[0]) restoreFromFile(e.target.files[0]); e.target.value = ""; });
   $("submissionButton").addEventListener("click", () => $("submissionDialog").showModal());
-  $("createMonthlyHtmlButton").addEventListener("click", () => createStandaloneHtml());
+  $("createMonthlyHtmlButton").addEventListener("click", () => createSubmissionHtml("monthly"));
   $("createQuarterlyHtmlButton").addEventListener("click", () => createSubmissionHtml("quarterly"));
   $("importButton").addEventListener("click", () => $("excelFile").click());
   $("excelFile").addEventListener("change", (e) => { if (e.target.files[0]) importExcel(e.target.files[0]); e.target.value = ""; });
@@ -2302,8 +2221,7 @@ async function ensureAuth() {
 
 async function boot() {
   bindEvents();
-  if (STANDALONE) setupStandalone();
-  else await ensureAuth();
+  await ensureAuth();
   try {
     await refreshAll();
   } catch (e) {
@@ -2311,25 +2229,10 @@ async function boot() {
   }
   ui.year = availableYears()[0] || new Date().getFullYear();
   fillAnalysisYearSelect();
-  // 제출본은 예시 파일과 동일하게 '연간영업실적' 대시보드로 바로 연다 (발주 뷰는 숨김)
-  setView(STANDALONE ? "performance" : "orders");
+  setView("orders");
   // 서버 연결 표시
   const dot = document.querySelector(".online-dot");
   if (dot) dot.classList.add("connected");
-}
-
-function setupStandalone() {
-  document.body.classList.add("standalone");
-  const title = (SNAPSHOT && SNAPSHOT.title) || "발주관리앱 제출본";
-  document.title = title;
-  // 사이드바 사용자 영역을 조용한 '제출본' 배지로 교체 (예시 파일과 동일하게 눈에 띄지 않게)
-  const user = document.querySelector(".sidebar-user");
-  if (user) {
-    const when = SNAPSHOT && SNAPSHOT.generatedAt ? new Date(SNAPSHOT.generatedAt).toLocaleDateString("ko-KR") : "";
-    user.innerHTML =
-      `<div class="avatar">PDF</div>` +
-      `<div><strong>제출본</strong><span>${escapeHtml(when ? when + " 기준" : "데이터 고정본")}</span></div>`;
-  }
 }
 
 document.addEventListener("DOMContentLoaded", boot);

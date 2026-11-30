@@ -604,16 +604,3 @@ small { font-size: 12px; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .span-4 { grid-column: span 2; }
 }
-
-/* =========================================================
- * 제출본(standalone) 조회용 모드 — 예시(JTL) 파일과 동일하게 숨김 처리
- *   발주관리 탭/뷰·신규발주·엑셀·데이터관리 도구만 숨기고,
- *   통합분석·연간영업실적·월간회의·캘린더는 그대로 사용.
- * =======================================================*/
-body.standalone .nav-new-order,
-body.standalone .nav-orders,
-body.standalone .sidebar-tools,
-body.standalone #newOrderButton,
-body.standalone #exportButton,
-body.standalone #ordersView { display: none !important; }
-body.standalone .sidebar-user .avatar { background: #64748b; font-size: 11px; letter-spacing: .5px; }
