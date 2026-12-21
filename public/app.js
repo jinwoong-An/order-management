@@ -344,6 +344,7 @@ function renderOrders() {
           <button class="mini-btn" data-edit="${o.id}">수정</button>
           ${!o.deliveryDate ? `<button class="mini-btn delivery" data-deliver="${o.id}">납품</button>` : ""}
           ${o.deliveryDate && !o.invoiceDate ? `<button class="mini-btn invoice" data-invoice="${o.id}">계산서</button>` : ""}
+          <button class="mini-btn danger" data-del="${o.id}">삭제</button>
         </td>
       </tr>`;
     })
@@ -1508,6 +1509,19 @@ async function deleteOrder() {
   toast("발주를 삭제했습니다.", "success");
 }
 
+// 목록에서 바로 삭제 (행별 삭제 버튼)
+async function deleteOrderById(id) {
+  const o = store.orders.find((x) => x.id === id);
+  if (!o) return;
+  const label = `${o.customer || "발주"}${o.orderDate ? ` (${o.orderDate})` : ""}`;
+  if (!confirm(`${label} 건을 삭제할까요?`)) return;
+  await api(`/api/orders/${id}`, { method: "DELETE" });
+  ui.selected.delete(id);
+  await refreshAll();
+  renderView();
+  toast("발주를 삭제했습니다.", "success");
+}
+
 /* 완료 처리 다이얼로그 (납품/계산서) */
 function openCompleteDialog(context) {
   ui.completeContext = context; // { ids:[], field:'deliveryDate'|'invoiceDate' }
@@ -1912,10 +1926,12 @@ function bindEvents() {
     const edit = e.target.closest("[data-edit]");
     const deliver = e.target.closest("[data-deliver]");
     const invoice = e.target.closest("[data-invoice]");
+    const del = e.target.closest("[data-del]");
     const check = e.target.closest(".row-check");
     if (edit) { const o = store.orders.find((x) => x.id === edit.dataset.edit); if (o) openOrderDialog(o); }
     else if (deliver) openCompleteDialog({ ids: [deliver.dataset.deliver], field: "deliveryDate" });
     else if (invoice) openCompleteDialog({ ids: [invoice.dataset.invoice], field: "invoiceDate" });
+    else if (del) deleteOrderById(del.dataset.del);
     else if (check) { toggleSet(ui.selected, check.dataset.id); renderBulkBar(); }
   });
   $("selectAllVisible").addEventListener("change", (e) => {
