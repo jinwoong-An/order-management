@@ -63,6 +63,7 @@ export async function buildSubmissionHtml(title, type) {
   const budgets = {};
   ITEM_CODES.forEach((code) => (budgets[code] = { annBud: 0, q2: 0, q3: 0, q4: 0, qBud: 0 }));
   for (const sec of itemBudgets) {
+    if ((Number(sec.year) || YEAR) !== YEAR) continue; // 대상 연도 BUDGET만 합산
     const code = NAME_TO_CODE[(sec.item || "").trim()];
     if (!code || !budgets[code]) continue;
     const cs = sec.customers || [];
@@ -455,6 +456,7 @@ async function buildQuarterlyHtml(title) {
   const BRANDS = [], BD = {}, COMPS = [], UNPAID = {};
   let T = { r25: 0, b: 0, q2b: 0, q3b: 0, q4b: 0, r26: 0 }, UNPAID_TOTAL = 0;
   for (const sec of itemBudgets) {
+    if ((Number(sec.year) || YEAR) !== YEAR) continue; // 대상 연도 BUDGET만 합산
     const name = (sec.item || "").trim(); if (!name) continue;
     BRANDS.push(name);
     const key = name.toUpperCase();

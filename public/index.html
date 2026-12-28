@@ -126,13 +126,13 @@
 
 <article class="panel performance-item-panel">
 <div class="panel-head"><div><h2>ITEM별 실적</h2><p>아래 <strong>ITEM별 BUDGET &amp; 실적</strong> 표를 기준으로 ITEM별 예산(연간/2·3·4분기)을 합산하고, TOTAL 금액은 세금계산서 발행 발주를 자동 집계합니다. <strong>ETC 상품 금액은 같은 발주의 다른 품목에 배분</strong>됩니다. ITEM을 누르면 거래처별 실적을 볼 수 있습니다.</p></div><span class="reconcile-badge ok" id="itemReconcileBadge">실적 합계</span></div>
-<div class="table-scroll performance-item-scroll"><table class="data-table performance-item-table"><thead><tr><th>ITEM</th><th class="number">거래업체수</th><th class="number fixed-new-budget-head">2026<br>예산</th><th class="number fixed-new-budget-head">2분기<br>예산</th><th class="number fixed-new-budget-head">3분기<br>예산</th><th class="number future-budget-head">4분기<br>예산</th><th class="number item-total-head">TOTAL 금액<br><small>(계산서)</small></th><th class="number">달성율<br><small>마지막 예산 대비</small></th></tr></thead><tbody id="itemPerformanceBody"></tbody></table></div>
+<div class="table-scroll performance-item-scroll"><table class="data-table performance-item-table"><thead><tr><th>ITEM</th><th class="number">거래업체수</th><th class="number fixed-new-budget-head">연간<br>예산</th><th class="number fixed-new-budget-head">2분기<br>예산</th><th class="number fixed-new-budget-head">3분기<br>예산</th><th class="number future-budget-head">4분기<br>예산</th><th class="number item-total-head">TOTAL 금액<br><small>(계산서)</small></th><th class="number">달성율<br><small>마지막 예산 대비</small></th></tr></thead><tbody id="itemPerformanceBody"></tbody></table></div>
 </article>
 
 <article class="panel compact-bucket-panel"><div class="panel-head"><div><h2>거래금액별 업체</h2><p>세금계산서 기준 연간 거래금액 구간입니다. 버튼을 누르면 업체 상세가 표시됩니다.</p></div></div><div class="amount-bucket-grid compact" id="amountBucketGrid"></div></article>
 
 <article class="panel item-budget-panel">
-<div class="panel-head"><div><h2>ITEM별 BUDGET &amp; 실적 (분기별)</h2><p>예산 열(2025 실적·2026 예산·2·3·4분기)은 직접 입력하면 자동 저장됩니다. <strong>2026 TOTAL</strong>은 발주 및 납품 관리에서 <strong>세금계산서가 발행된(처리 완료) 건</strong>을 업체별로 자동 집계하며(파란색), 표에 없는 업체는 각 ITEM의 <strong>ETC</strong> 행으로 모입니다. TOTAL 값을 <strong>직접 입력하면 그 값이 우선(주황색)</strong>되고, 비우면 다시 자동집계로 돌아갑니다. 업체·ITEM 행도 추가/삭제할 수 있습니다.</p></div><span class="reconcile-badge ok" id="itemBudgetGrandBadge">합계</span></div>
+<div class="panel-head"><div><h2>ITEM별 BUDGET &amp; 실적 (분기별)</h2><p>예산 열(연간·2·3·4분기)은 직접 입력하면 자동 저장됩니다. 기준 연도별로 따로 저장되며, 상단 <strong>기준 연도</strong>를 바꾸면 해당 연도의 계획만 표시됩니다. <strong>선택 연도 TOTAL</strong>은 발주 및 납품 관리에서 <strong>세금계산서가 발행된(처리 완료) 건</strong>을 업체별로 자동 집계하며(파란색), 표에 없는 업체는 각 ITEM의 <strong>ETC</strong> 행으로 모입니다. TOTAL 값을 <strong>직접 입력하면 그 값이 우선(주황색)</strong>되고, 비우면 다시 자동집계로 돌아갑니다. 업체·ITEM 행도 추가/삭제할 수 있습니다.</p></div><span class="reconcile-badge ok" id="itemBudgetGrandBadge">합계</span></div>
 <div class="item-budget-grid" id="itemBudgetGrid"></div>
 <button class="button secondary add-item-budget-btn" id="addItemBudgetBtn" type="button"><svg viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg><span>ITEM 추가</span></button>
 </article>

@@ -173,6 +173,12 @@ async function refreshAll() {
   ensureRecurringDefaults();
 }
 
+// ITEM별 BUDGET 섹션의 연도(없으면 2026 — 연도 필드 도입 이전 기존 데이터).
+function ibSectionYear(sec) {
+  const y = Number(sec && sec.year);
+  return y || 2026;
+}
+
 // 사용 가능한 연도 목록
 function availableYears() {
   const set = new Set();
@@ -181,6 +187,7 @@ function availableYears() {
     if (yearOf(o.invoiceDate)) set.add(yearOf(o.invoiceDate));
   }
   for (const m of store.annualMetrics) set.add(Number(m.year));
+  for (const s of (store.itemBudgets || [])) set.add(ibSectionYear(s));
   set.add(new Date().getFullYear());
   return [...set].filter(Boolean).sort((a, b) => b - a);
 }
@@ -564,7 +571,7 @@ function invoiceTotalsByItem(year) {
 
 function renderPerformance() {
   const year = ui.year;
-  const secs = store.itemBudgets || [];
+  const secs = (store.itemBudgets || []).filter((s) => ibSectionYear(s) === year);
   const actualsMap = ibActualsByItem(year);
   const invOrders = store.orders.filter((o) => yearOf(o.invoiceDate) === year);
   const custCount = new Set(invOrders.map((o) => (o.customer || "").trim()).filter(Boolean)).size;
@@ -737,7 +744,7 @@ function ibComputeSection(sec, actualsMap) {
 function renderItemBudgets() {
   const grid = $("itemBudgetGrid");
   if (!grid) return;
-  const secs = store.itemBudgets || [];
+  const secs = (store.itemBudgets || []).filter((s) => ibSectionYear(s) === ui.year);
   const actualsMap = ibActualsByItem(ui.year);
 
   grid.innerHTML = secs.map((sec) => {
@@ -768,7 +775,7 @@ function renderItemBudgets() {
       </div>
       <div class="table-scroll">
       <table class="data-table ib-table">
-        <thead><tr><th>업체</th>${IB_EDIT_FIELDS.map((f) => `<th class="number">${f.label}</th>`).join("")}<th class="number ib-total-head">2026 TOTAL<br><small>발주 자동집계·수정가능</small></th><th class="ib-rowdel"></th></tr></thead>
+        <thead><tr><th>업체</th>${IB_EDIT_FIELDS.map((f) => `<th class="number">${f.label}</th>`).join("")}<th class="number ib-total-head">${ui.year} TOTAL<br><small>발주 자동집계·수정가능</small></th><th class="ib-rowdel"></th></tr></thead>
         <tbody>${rows || `<tr><td colspan="8" class="muted">업체를 추가하세요.</td></tr>`}${synth}</tbody>
         <tfoot><tr class="ib-total-row"><td>TOTAL</td>${IB_EDIT_FIELDS.map((f) => `<td class="number strong" data-ib-foot="${f.key}">${won(editTotals[f.key])}</td>`).join("")}<td class="number strong" data-ib-foot-total>${won(comp.colTotal)}</td><td class="ib-rowdel"></td></tr></tfoot>
       </table>
@@ -777,9 +784,9 @@ function renderItemBudgets() {
     </div>`;
   }).join("") || `<p class="muted">아래 'ITEM 추가'로 시작하세요.</p>`;
 
-  // 전체 2026 예산 합계 배지
+  // 전체 예산 합계 배지(선택 연도)
   const grand = secs.reduce((s, sec) => s + (sec.customers || []).reduce((a, c) => a + parseNum(c.budget), 0), 0);
-  $("itemBudgetGrandBadge").textContent = `2026 예산 합계 ${won(grand)}`;
+  $("itemBudgetGrandBadge").textContent = `${ui.year} 예산 합계 ${won(grand)}`;
 }
 // DOM → store 로 현재 그리드 상태 수집(구조 변경 전 미저장 편집 보존)
 function collectItemBudgets() {
@@ -801,9 +808,11 @@ function collectItemBudgets() {
       cust.totalOverride = (!tot || tot.dataset.ibAuto === "1" || raw === "") ? null : parseNum(raw);
       customers.push(cust);
     });
-    secs.push({ id, item, customers });
+    secs.push({ id, item, year: ui.year, customers });
   });
-  return secs;
+  // 그리드에는 선택 연도만 그려지므로, 다른 연도의 섹션은 기존 store 값 그대로 보존한다.
+  const others = (store.itemBudgets || []).filter((s) => ibSectionYear(s) !== ui.year);
+  return others.concat(secs);
 }
 async function saveItemBudgets() {
   store.itemBudgets = collectItemBudgets();
@@ -847,7 +856,7 @@ async function ibDeleteCustomer(secId, custId) {
 }
 async function ibAddItem() {
   store.itemBudgets = collectItemBudgets();
-  store.itemBudgets.push({ id: ibNewId("ib"), item: "새 ITEM", customers: [{ id: ibNewId("ibc"), name: "", result: null, budget: null, q2: null, q3: null, q4: null, totalOverride: null }] });
+  store.itemBudgets.push({ id: ibNewId("ib"), item: "새 ITEM", year: ui.year, customers: [{ id: ibNewId("ibc"), name: "", result: null, budget: null, q2: null, q3: null, q4: null, totalOverride: null }] });
   await api("/api/item-budgets", { method: "PUT", body: store.itemBudgets });
   renderItemBudgets();
 }
@@ -2243,7 +2252,7 @@ async function boot() {
   } catch (e) {
     toast("서버 연결 실패: " + e.message, "error");
   }
-  ui.year = availableYears()[0] || new Date().getFullYear();
+  { const _ys = availableYears(); const _cy = new Date().getFullYear(); ui.year = _ys.includes(_cy) ? _cy : (_ys[0] || _cy); }
   fillAnalysisYearSelect();
   setView("orders");
   // 서버 연결 표시
