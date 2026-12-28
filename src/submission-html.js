@@ -44,6 +44,7 @@ export async function buildSubmissionHtml(title, type) {
   const invYears = orders.map((o) => yOf(o.invoiceDate)).filter(Boolean);
   const YEAR = invYears.length ? Math.max(...invYears) : new Date().getFullYear();
   const PREV = YEAR - 1;
+  const NEXT = YEAR + 1; // 다음 해(예: 12월 보고서의 '다음 달' = 내년 1월) 계획/예상용
 
   const results = [];
   const prevByItem = {};
@@ -117,6 +118,41 @@ export async function buildSubmissionHtml(title, type) {
   const monthlyPlans = {};
   for (const p of plans) if (Number(p.year) === YEAR) monthlyPlans[Number(p.month)] = p.text || "";
 
+  // ── 다음 해(NEXT) 계획/예상: 12월 보고서의 '다음 달'(= 내년 1월) 섹션이
+  //    연도 경계를 넘어 내년 데이터를 보여줄 수 있도록 별도 수집 (올해 집계·대시보드는 영향 없음)
+  const nextPipeline = [];
+  for (const o of orders) {
+    if (o.invoiceDate) continue;
+    if (yOf(o.dueDate) !== NEXT) continue;
+    nextPipeline.push({
+      cust: (o.customer || "미지정").trim(),
+      total: orderTotal(o),
+      dueMo: mOf(o.dueDate),
+      delivered: !!o.deliveryDate,
+      items: normItems(o),
+    });
+  }
+  const nextOrderForecasts = forecasts
+    .filter((f) => f.type === "order" && yOf(f.entryMonth) === NEXT)
+    .map((f) => ({
+      mo: mOf(f.entryMonth),
+      cust: f.customer || "",
+      amt: num(f.amount) || (f.items || []).reduce((s, it) => s + num(it.amount), 0),
+      note: f.note || "",
+      items: (f.items || []).map((it) => ({ c: ITEM_CODES.includes(it.item) ? it.item : "ETC", model: it.model || "", qty: it.quantity || null })),
+    }));
+  const nextInvoiceForecasts = forecasts
+    .filter((f) => f.type === "invoice" && yOf(f.invoiceMonth || f.entryMonth) === NEXT)
+    .map((f) => ({
+      mo: mOf(f.invoiceMonth || f.entryMonth),
+      cust: f.customer || "",
+      total: num(f.amount) || (f.items || []).reduce((s, it) => s + num(it.amount), 0),
+      note: f.note || "",
+      items: (f.items || []).map((it) => ({ c: ITEM_CODES.includes(it.item) ? it.item : "ETC", model: it.model || "", qty: it.quantity || null })),
+    }));
+  const nextMonthlyPlans = {};
+  for (const p of plans) if (Number(p.year) === NEXT) nextMonthlyPlans[Number(p.month)] = p.text || "";
+
   const now = new Date();
   const curMonth = now.getFullYear() === YEAR ? (now.getMonth() + 1) : 0;
   // 발주예상/계산서예상/월계획은 '다음 달'에 표시되므로, 그 데이터가 있는 달-1도 보고서 월에 포함
@@ -126,14 +162,17 @@ export async function buildSubmissionHtml(title, type) {
     ...pipeline.map((p) => p.dueMo),
     ...Object.keys(monthlyPlans).map(Number),
   ].filter(Boolean).map((m) => m - 1).filter((m) => m >= 1);
-  const monthsSet = results.map((r) => r.mo).concat(fwd).concat(curMonth ? [curMonth] : []).filter(Boolean);
+  // 내년 1월 계획/예상 데이터가 있으면 12월 보고서를 열 수 있어야 하므로 12월 포함
+  const hasNextPlanning = nextPipeline.length || nextOrderForecasts.length || nextInvoiceForecasts.length || Object.keys(nextMonthlyPlans).length;
+  const monthsSet = results.map((r) => r.mo).concat(fwd).concat(curMonth ? [curMonth] : []).concat(hasNextPlanning ? [12] : []).filter(Boolean);
   const maxMonth = monthsSet.length ? Math.max(...monthsSet) : (curMonth || 12);
   // 기본으로 열리는 보고서 월: 작성일(오늘) 당월(범위 내) → 그 다음 달 예상/계획이 보임
-  const reportDefault = curMonth && curMonth <= maxMonth ? curMonth : maxMonth;
+  // 내년 1월 준비(12월 보고서) 데이터가 있고 당월 데이터가 없으면 12월을 기본으로
+  const reportDefault = curMonth && curMonth <= maxMonth ? curMonth : (hasNextPlanning ? 12 : maxMonth);
 
   const safeTitle = title && title.trim() ? title.trim() : `${YEAR} JWA 실적 보고`;
   const generatedAt = new Date().toLocaleString("ko-KR");
-  const payload = { title: safeTitle, generatedAt, year: YEAR, prevYear: PREV, items: ITEMS, budgets, prevByItem, results, pipeline, orderForecasts, invoiceForecasts, monthlyPlans, maxMonth, reportDefault, qLabel };
+  const payload = { title: safeTitle, generatedAt, year: YEAR, prevYear: PREV, nextYear: NEXT, items: ITEMS, budgets, prevByItem, results, pipeline, orderForecasts, invoiceForecasts, monthlyPlans, nextPipeline, nextOrderForecasts, nextInvoiceForecasts, nextMonthlyPlans, maxMonth, reportDefault, qLabel };
 
   return `<!DOCTYPE html>
 <html lang="ko">
@@ -271,7 +310,7 @@ table.rt tfoot td{background:#f4f7fb;font-weight:700;}
 <script id="data" type="application/json">${JSON.stringify(payload).replace(/</g, "\\u003c")}<\/script>
 <script>
 var DATA=JSON.parse(document.getElementById('data').textContent);
-var YEAR=DATA.year, PREV=DATA.prevYear, MAXM=DATA.maxMonth||12, RDEF=DATA.reportDefault||MAXM;
+var YEAR=DATA.year, PREV=DATA.prevYear, NEXT=DATA.nextYear||(DATA.year+1), MAXM=DATA.maxMonth||12, RDEF=DATA.reportDefault||MAXM;
 var ITEMS=DATA.items, CODES=ITEMS.map(function(i){return i.code;});
 var CNAME={}; ITEMS.forEach(function(i){CNAME[i.code]=i.name;});
 var PCOL={D:'#58a6ff',F:'#39d353',G:'#ffa657',H:'#ff6e96',I:'#3fb950',J:'#bc8cff',ETC:'#667085'};
@@ -390,22 +429,28 @@ function reportMonth(mo){
     html+='<div class="brand-total"><span>합계</span><span style="color:#3fb950;font-weight:700">'+fmtT(resTot)+'</span></div></div></div>';
   } else { html+='<div class="empty">해당 월 세금계산서 결과가 없습니다.</div>'; }
   html+='</div></div>';
-  // 발주 예상 · 계산서 예상은 '작성월(선택월)의 다음 달' 기준
-  var nmo=mo+1; var nlbl=nmo>12?'다음달':(nmo+'월');
+  // 발주 예상 · 계산서 예상 · 주요 계획은 '선택월의 다음 달' 기준 (12월 → 내년 1월)
+  var crossYear=mo===12;
+  var nmo=crossYear?1:mo+1;
+  var nlbl=(crossYear?NEXT+'년 ':'')+nmo+'월';
+  var OFsrc=crossYear?(DATA.nextOrderForecasts||[]):DATA.orderForecasts;
+  var PIPEsrc=crossYear?(DATA.nextPipeline||[]):DATA.pipeline;
+  var INVsrc=crossYear?(DATA.nextInvoiceForecasts||[]):(DATA.invoiceForecasts||[]);
+  var PLANsrc=crossYear?(DATA.nextMonthlyPlans||{}):DATA.monthlyPlans;
   // 발주 예상 (다음 달)
-  var of=DATA.orderForecasts.filter(function(f){return f.mo===nmo;});
+  var of=OFsrc.filter(function(f){return f.mo===nmo;});
   html+='<div class="section"><div class="sec-hdr"><span>&#128230;</span><h3>'+nlbl+' 발주 예상 <span style="font-size:11px;color:#8b93a2;font-weight:400">(다음 달)</span></h3><span class="cnt">'+of.length+'건</span></div><div class="sec-body">';
   if(of.length){html+='<table class="rt"><thead><tr><th style="width:130px">업체</th><th>모델</th><th style="width:110px">예상금액</th></tr></thead><tbody>';var oft=0;of.forEach(function(f){var md=f.items.map(function(it){return (it.model||'')+(it.qty?' ×'+it.qty:'');}).join(', ');html+='<tr><td>'+esc(f.cust)+'</td><td style="color:#3a4254">'+esc(md||'-')+'</td><td style="text-align:right">'+fmtT(f.amt)+'</td></tr>';oft+=f.amt;});html+='</tbody><tfoot><tr><td colspan="2" style="text-align:right;color:#667085">합계</td><td style="text-align:right;color:#3fb950">'+fmtT(oft)+'</td></tr></tfoot></table>';}else{html+='<div class="empty">'+nlbl+' 발주 예상이 없습니다.</div>';}
   html+='</div></div>';
   // 계산서 예상 (다음 달 납기 미계산서 + 직접 추가된 계산서 예상)
-  var pe=DATA.pipeline.filter(function(p){return p.dueMo===nmo;}).map(function(p){return {cust:p.cust,total:p.total,items:p.items,src:'납기'};});
-  var invf=(DATA.invoiceForecasts||[]).filter(function(f){return f.mo===nmo;}).map(function(f){return {cust:f.cust,total:f.total,items:f.items,src:'직접'};});
+  var pe=PIPEsrc.filter(function(p){return p.dueMo===nmo;}).map(function(p){return {cust:p.cust,total:p.total,items:p.items,src:'납기'};});
+  var invf=INVsrc.filter(function(f){return f.mo===nmo;}).map(function(f){return {cust:f.cust,total:f.total,items:f.items,src:'직접'};});
   var pall=pe.concat(invf);
   html+='<div class="section"><div class="sec-hdr"><span>&#128196;</span><h3>'+nlbl+' 세금계산서 예상 <span style="font-size:11px;color:#8b93a2;font-weight:400">(다음 달)</span></h3><span class="cnt">'+pall.length+'건</span></div><div class="sec-body">';
   if(pall.length){html+='<table class="rt"><thead><tr><th style="width:140px">업체</th><th>모델</th><th style="width:60px">근거</th><th style="width:120px">예상금액</th></tr></thead><tbody>';var pet=0;pall.forEach(function(p){var md=p.items.map(function(it){return (it.model||'')+(it.qty?' ×'+it.qty:'');}).join(', ');html+='<tr><td>'+esc(p.cust)+'</td><td style="color:#3a4254">'+esc(md||'-')+'</td><td style="text-align:center;color:#667085;font-size:11px">'+p.src+'</td><td style="text-align:right">'+fmtT(p.total)+'</td></tr>';pet+=p.total;});html+='</tbody><tfoot><tr><td colspan="3" style="text-align:right;color:#667085">합계</td><td style="text-align:right;color:#3fb950">'+fmtT(pet)+'</td></tr></tfoot></table>';}else{html+='<div class="empty">'+nlbl+' 세금계산서 예상이 없습니다.</div>';}
   html+='</div></div>';
   // 주요 계획 (다음 달)
-  var plan=DATA.monthlyPlans[nmo]||'';
+  var plan=PLANsrc[nmo]||'';
   html+='<div class="section"><div class="sec-hdr"><span>&#128197;</span><h3>'+nlbl+' 주요 계획 <span style="font-size:11px;color:#8b93a2;font-weight:400">(다음 달)</span></h3></div><div class="sec-body">'+(plan?'<div class="plan-text">'+esc(plan)+'</div>':'<div class="empty">등록된 '+nlbl+' 계획이 없습니다.</div>')+'</div></div>';
   body.innerHTML=html;
 }
