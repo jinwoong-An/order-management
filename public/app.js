@@ -179,6 +179,20 @@ function ibSectionYear(sec) {
   return y || 2026;
 }
 
+// ── 미계산서 발주 '이월(carry-over)' 판정 (원본 데이터는 바꾸지 않고 화면에서만 사용) ──
+// 발주의 파이프라인 연도 = 계산서가 끊길 것으로 보는 연도(납기연도 우선, 없으면 발주연도).
+function pipelineYearOf(o) { return yearOf(o.dueDate) || yearOf(o.orderDate) || 0; }
+// 선택 연도로 이월되는 미계산서 발주인가 = 계산서 미발행 + 파이프라인연도 ≤ 선택연도.
+function isCarriedOver(o, year) {
+  if (o.invoiceDate) return false;
+  const py = pipelineYearOf(o);
+  return py > 0 && py <= Number(year);
+}
+// 월간회의 '계산서 예상'에서 이월 건을 어느 달에 놓을지: 선택연도 납기면 그 달, 아니면(지난해·납기없음) 1월.
+function carryForecastMonth(o, year) {
+  return yearOf(o.dueDate) === Number(year) ? monthOf(o.dueDate) : 1;
+}
+
 // 사용 가능한 연도 목록
 function availableYears() {
   const set = new Set();
@@ -238,8 +252,11 @@ function renderView() {
  * =======================================================*/
 function filteredOrders() {
   let rows = store.orders.slice();
-  // 발주 연도 필터 (발주일 기준, 기본값 올해)
-  if (ui.orderYear !== "all") rows = rows.filter((o) => yearOf(o.orderDate) === Number(ui.orderYear));
+  // 발주 연도 필터 (발주일 기준, 기본값 올해) — 미계산서 발주는 다음 연도로 이월되어 함께 표시
+  if (ui.orderYear !== "all") {
+    const y = Number(ui.orderYear);
+    rows = rows.filter((o) => yearOf(o.orderDate) === y || isCarriedOver(o, y));
+  }
   const q = ui.search.trim().toLowerCase();
   if (q) {
     rows = rows.filter((o) => {
@@ -336,9 +353,13 @@ function renderOrders() {
       const items = (o.items || [])
         .map((it) => `<span class="item-pill item-${it.item}">${it.item}</span> ${it.model || ""}${it.quantity ? ` ×${it.quantity}` : ""}`)
         .join("<br>");
+      // 선택 연도와 발주일 연도가 다른데 이월되어 표시되는 미계산서 발주 → '이월' 배지
+      const carried = ui.orderYear !== "all"
+        && yearOf(o.orderDate) !== Number(ui.orderYear)
+        && isCarriedOver(o, Number(ui.orderYear));
       return `<tr data-id="${o.id}">
         <td class="check-column"><input type="checkbox" class="row-check" data-id="${o.id}" ${ui.selected.has(o.id) ? "checked" : ""}/></td>
-        <td><span class="status-badge status-${s}">${STATUS_LABEL[s]}</span></td>
+        <td><span class="status-badge status-${s}">${STATUS_LABEL[s]}</span>${carried ? ` <span class="stock-badge" title="지난 연도에서 넘어온 미계산서 발주(이월)">이월</span>` : ""}</td>
         <td class="cust-cell">${escapeHtml(o.customer || "-")}</td>
         <td class="model-cell">${items || "-"}</td>
         <td class="number">${won(orderTotal(o))}</td>
@@ -623,6 +644,15 @@ function renderPerformance() {
   $("perfAchievementRate").textContent = budgetSum ? `${Math.round((invAmt / budgetSum) * 1000) / 10}%` : "-";
   $("perfInvoiceCount").textContent = `${invOrders.length}건`;
   $("perfCustomerCount").textContent = `${custCount}곳`;
+
+  // 이월(미계산서): 계산서 미발행 + 파이프라인연도 ≤ 선택연도. 발주일이 선택연도 이전인 건만 '이월'로 집계.
+  const carryOrders = store.orders.filter((o) => isCarriedOver(o, year) && yearOf(o.orderDate) !== year);
+  const carryAmt = carryOrders.reduce((s, o) => s + orderTotal(o), 0);
+  const carryDue = carryOrders.filter((o) => yearOf(o.dueDate) === year).length;
+  if ($("perfCarryAmount")) {
+    $("perfCarryAmount").textContent = won(carryAmt);
+    $("perfCarryCount").textContent = `${carryOrders.length}건 이월${carryDue ? ` · 납기 ${year} ${carryDue}건` : ""}`;
+  }
 
   renderAmountBuckets(year);
   renderItemBudgets();
@@ -1012,14 +1042,17 @@ function renderForecastPanel() {
       items: f.items || [], amount: parseNum(f.amount) || (f.items || []).reduce((s, it) => s + parseNum(it.amount), 0),
     }));
   } else {
-    // 계산서 예상: 선택한 달에 '납기'가 있는 미계산서 발주만 (그 달만)
+    // 계산서 예상: 선택한 달에 '납기'가 있는 미계산서 발주 + 지난해에서 넘어온 미계산서(이월, 1월에 모음)
     const auto = store.orders.filter((o) =>
-      !o.invoiceDate && yearOf(o.dueDate) === ui.year && monthOf(o.dueDate) === month
+      isCarriedOver(o, ui.year) && carryForecastMonth(o, ui.year) === month
     );
-    entries = auto.map((o) => ({
-      id: o.id, kind: "auto", name: o.customer, note: `${month}월 납기 예정`,
-      items: o.items || [], amount: orderTotal(o),
-    }));
+    entries = auto.map((o) => {
+      const carry = yearOf(o.dueDate) !== ui.year; // 선택연도 납기가 아니면 이월 건
+      const note = carry
+        ? `이월 · ${o.dueDate ? `납기 ${o.dueDate}` : (o.orderDate ? `발주 ${o.orderDate}` : "납기 미정")}`
+        : `${month}월 납기 예정`;
+      return { id: o.id, kind: "auto", name: o.customer, note, items: o.items || [], amount: orderTotal(o) };
+    });
     const manual = store.forecasts.filter((f) => f.type === "invoice" && monthOf(f.invoiceMonth || f.entryMonth) === month && yearOf(f.invoiceMonth || f.entryMonth) === ui.year);
     entries = entries.concat(manual.map((f) => ({
       id: f.id, kind: "manual", name: f.customer, note: f.note || "직접 추가",

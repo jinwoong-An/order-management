@@ -145,6 +145,7 @@ small { font-size: 12px; }
 .accent-orange .kpi-icon { background: var(--orange); }
 .accent-purple .kpi-icon { background: #7c5cff; }
 .accent-rose .kpi-icon { background: #e5544b; }
+.accent-amber .kpi-icon { background: #d98324; }
 
 /* ============ 테이블 공통 ============ */
 .table-scroll { overflow-x: auto; border-radius: var(--radius-sm); }
