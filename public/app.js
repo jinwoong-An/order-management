@@ -1759,7 +1759,9 @@ async function createSubmissionHtml(type) {
   try {
     const res = await api("/api/submission", { method: "POST", body: { title, type: type || "monthly" } });
     const blob = new Blob([res.html], { type: "text/html;charset=utf-8" });
-    const base = title || `발주관리앱-${kind}-제출본`;
+    // 제목 미입력 시: HTML 내 <title>(자동 생성된 "N월 monthly meeting JWA")을 파일명으로 사용
+    const autoTitle = (res.html.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
+    const base = title || autoTitle || `발주관리앱-${kind}-제출본`;
     const name = base.replace(/[\\/:*?"<>|]/g, "_") + ".html";
     triggerDownload(blob, name);
     $("submissionHtmlStatus").textContent = `${kind} 제출용 생성 완료! 다운로드된 .html 파일을 이메일에 첨부하세요.`;

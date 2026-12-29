@@ -170,7 +170,10 @@ export async function buildSubmissionHtml(title, type) {
   // 내년 1월 준비(12월 보고서) 데이터가 있고 당월 데이터가 없으면 12월을 기본으로
   const reportDefault = curMonth && curMonth <= maxMonth ? curMonth : (hasNextPlanning ? 12 : maxMonth);
 
-  const safeTitle = title && title.trim() ? title.trim() : `${YEAR} JWA 실적 보고`;
+  // 월간회의 자동 제목: 회의 달 = 기본 보고서 달의 '다음 달' (예: 12월 보고서 → 1월 회의 → "1월 monthly meeting JWA")
+  const meetingMonth = (reportDefault % 12) + 1;
+  const autoTitle = `${meetingMonth}월 monthly meeting JWA`;
+  const safeTitle = title && title.trim() ? title.trim() : autoTitle;
   const generatedAt = new Date().toLocaleString("ko-KR");
   const payload = { title: safeTitle, generatedAt, year: YEAR, prevYear: PREV, nextYear: NEXT, items: ITEMS, budgets, prevByItem, results, pipeline, orderForecasts, invoiceForecasts, monthlyPlans, nextPipeline, nextOrderForecasts, nextInvoiceForecasts, nextMonthlyPlans, maxMonth, reportDefault, qLabel };
 
