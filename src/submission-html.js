@@ -439,6 +439,7 @@ function reportMonth(mo){
   var OFsrc=crossYear?(DATA.nextOrderForecasts||[]):DATA.orderForecasts;
   var PIPEsrc=crossYear?(DATA.nextPipeline||[]):DATA.pipeline;
   var INVsrc=crossYear?(DATA.nextInvoiceForecasts||[]):(DATA.invoiceForecasts||[]);
+  var PLANsrc=crossYear?(DATA.nextMonthlyPlans||{}):DATA.monthlyPlans;
   // 발주 예상 (다음 달)
   var of=OFsrc.filter(function(f){return f.mo===nmo;});
   html+='<div class="section"><div class="sec-hdr"><span>&#128230;</span><h3>'+nlbl+' 발주 예상 <span style="font-size:11px;color:#8b93a2;font-weight:400">(다음 달)</span></h3><span class="cnt">'+of.length+'건</span></div><div class="sec-body">';
@@ -451,9 +452,9 @@ function reportMonth(mo){
   html+='<div class="section"><div class="sec-hdr"><span>&#128196;</span><h3>'+nlbl+' 세금계산서 예상 <span style="font-size:11px;color:#8b93a2;font-weight:400">(다음 달)</span></h3><span class="cnt">'+pall.length+'건</span></div><div class="sec-body">';
   if(pall.length){html+='<table class="rt"><thead><tr><th style="width:140px">업체</th><th>모델</th><th style="width:60px">근거</th><th style="width:120px">예상금액</th></tr></thead><tbody>';var pet=0;pall.forEach(function(p){var md=p.items.map(function(it){return (it.model||'')+(it.qty?' ×'+it.qty:'');}).join(', ');html+='<tr><td>'+esc(p.cust)+'</td><td style="color:#3a4254">'+esc(md||'-')+'</td><td style="text-align:center;color:#667085;font-size:11px">'+p.src+'</td><td style="text-align:right">'+fmtT(p.total)+'</td></tr>';pet+=p.total;});html+='</tbody><tfoot><tr><td colspan="3" style="text-align:right;color:#667085">합계</td><td style="text-align:right;color:#3fb950">'+fmtT(pet)+'</td></tr></tfoot></table>';}else{html+='<div class="empty">'+nlbl+' 세금계산서 예상이 없습니다.</div>';}
   html+='</div></div>';
-  // 주요 계획 (보고서 달 = 그 달 계획)
-  var plan=(DATA.monthlyPlans[mo])||'';
-  html+='<div class="section"><div class="sec-hdr"><span>&#128197;</span><h3>'+mo+'월 주요 계획 <span style="font-size:11px;color:#8b93a2;font-weight:400">(이번 달)</span></h3></div><div class="sec-body">'+(plan?'<div class="plan-text">'+esc(plan)+'</div>':'<div class="empty">등록된 '+mo+'월 계획이 없습니다.</div>')+'</div></div>';
+  // 주요 계획 (다음 달)
+  var plan=PLANsrc[nmo]||'';
+  html+='<div class="section"><div class="sec-hdr"><span>&#128197;</span><h3>'+nlbl+' 주요 계획 <span style="font-size:11px;color:#8b93a2;font-weight:400">(다음 달)</span></h3></div><div class="sec-body">'+(plan?'<div class="plan-text">'+esc(plan)+'</div>':'<div class="empty">등록된 '+nlbl+' 계획이 없습니다.</div>')+'</div></div>';
   body.innerHTML=html;
 }
 function buildReportMonths(){
